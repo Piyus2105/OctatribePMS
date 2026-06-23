@@ -19,19 +19,19 @@ const statusColors = {
 
 const RecentActivity = () => {
     const [tasks, setTasks] = useState([]);
-    const { currentWorkspace } = useSelector((state) => state.workspace);
+    const workspace = useSelector((state) => state.workspace);
 
     const getTasksFromCurrentWorkspace = () => {
 
-        if (!currentWorkspace) return;
+        if (!workspace) return;
 
-        const tasks = currentWorkspace.projects.flatMap((project) => project.tasks.map((task) => task));
+        const tasks = (workspace.projects || []).flatMap((project) => (project.tasks || []).map((task) => task));
         setTasks(tasks);
     };
 
     useEffect(() => {
         getTasksFromCurrentWorkspace();
-    }, [currentWorkspace]);
+    }, [workspace]);
 
     return (
         <div className="bg-white dark:bg-zinc-950 dark:bg-gradient-to-br dark:from-zinc-800/70 dark:to-zinc-900/50 border border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700 rounded-lg transition-all overflow-hidden">
@@ -62,24 +62,24 @@ const RecentActivity = () => {
                                         <div className="flex-1 min-w-0">
                                             <div className="flex items-start justify-between mb-2">
                                                 <h4 className="text-zinc-800 dark:text-zinc-200 truncate">
-                                                    {task.title}
+                                                    {task?.title}
                                                 </h4>
-                                                <span className={`ml-2 px-2 py-1 rounded text-xs ${statusColors[task.status] || "bg-zinc-300 text-zinc-700 dark:bg-zinc-700 dark:text-zinc-300"}`}>
-                                                    {task.status.replace("_", " ")}
+                                                <span className={`ml-2 px-2 py-1 rounded text-xs ${statusColors[task?.status] || "bg-zinc-300 text-zinc-700 dark:bg-zinc-700 dark:text-zinc-300"}`}>
+                                                    {task?.status?.replace("_", " ")}
                                                 </span>
                                             </div>
                                             <div className="flex items-center gap-3 text-xs text-zinc-500 dark:text-zinc-400">
-                                                <span className="capitalize">{task.type.toLowerCase()}</span>
-                                                {task.assignee && (
+                                                <span className="capitalize">{task?.type?.toLowerCase() || ''}</span>
+                                                {task?.assignee && (
                                                     <div className="flex items-center gap-1">
                                                         <div className="w-4 h-4 bg-zinc-300 dark:bg-zinc-700 rounded-full flex items-center justify-center text-[10px] text-zinc-800 dark:text-zinc-200">
-                                                            {task.assignee.name[0].toUpperCase()}
+                                                            {task?.assignee?.name?.[0]?.toUpperCase() || '?'}
                                                         </div>
-                                                        {task.assignee.name}
+                                                        {task?.assignee?.name}
                                                     </div>
                                                 )}
                                                 <span>
-                                                    {format(new Date(task.updatedAt), "MMM d, h:mm a")}
+                                                    {task?.updatedAt ? format(new Date(task.updatedAt), "MMM d, h:mm a") : ""}
                                                 </span>
                                             </div>
                                         </div>

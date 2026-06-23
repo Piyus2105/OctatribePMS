@@ -11,7 +11,7 @@ const ProjectSidebar = () => {
     const [searchParams] = useSearchParams();
 
     const projects = useSelector(
-        (state) => state?.workspace?.currentWorkspace?.projects || []
+        (state) => state?.workspace?.projects
     );
 
     const getProjectSubItems = (projectId) => [
@@ -41,7 +41,7 @@ const ProjectSidebar = () => {
             </div>
 
             <div className="space-y-1 px-3">
-                {projects.map((project) => (
+                {(projects || []).map((project) => (
                     <div key={project.id}>
                         <button onClick={() => toggleProject(project.id)} className="w-full flex items-center gap-2 px-3 py-2 rounded-lg transition-colors duration-200 text-gray-700 dark:text-zinc-300 hover:bg-gray-100 dark:hover:bg-zinc-800 hover:text-gray-900 dark:hover:text-white" >
                             <ChevronRightIcon className={`size-3 text-gray-500 dark:text-zinc-400 transition-transform duration-200 ${expandedProjects.has(project.id) && 'rotate-90'}`} />

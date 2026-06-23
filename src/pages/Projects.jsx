@@ -6,9 +6,10 @@ import CreateProjectDialog from "../components/CreateProjectDialog";
 
 export default function Projects() {
     
-    const projects = useSelector(
-        (state) => state?.workspace?.currentWorkspace?.projects || []
-    );
+    const workspace = useSelector((state) => state?.workspace);
+    const projects = workspace?.projects;
+    const loading = workspace?.loading;
+    const error = workspace?.error;
 
     const [filteredProjects, setFilteredProjects] = useState([]);
     const [searchTerm, setSearchTerm] = useState("");
@@ -19,7 +20,7 @@ export default function Projects() {
     });
 
     const filterProjects = () => {
-        let filtered = projects;
+        let filtered = projects || [];
 
         if (searchTerm) {
             filtered = filtered.filter(
@@ -59,6 +60,8 @@ export default function Projects() {
                 </button>
                 <CreateProjectDialog isDialogOpen={isDialogOpen} setIsDialogOpen={setIsDialogOpen} />
             </div>
+
+            {error && <div className="p-8 text-rose-500">Error loading data: {error}</div>}
 
             {/* Search and Filters */}
             <div className="flex flex-col md:flex-row gap-4">

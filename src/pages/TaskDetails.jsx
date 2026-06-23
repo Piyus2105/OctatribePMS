@@ -1,44 +1,42 @@
 import { format } from "date-fns";
 import toast from "react-hot-toast";
 import { useSelector } from "react-redux";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { useSearchParams } from "react-router-dom";
 import { CalendarIcon, MessageCircle, PenIcon } from "lucide-react";
-import { assets } from "../assets/assets";
-
 const TaskDetails = () => {
 
     const [searchParams] = useSearchParams();
     const projectId = searchParams.get("projectId");
     const taskId = searchParams.get("taskId");
 
-    const user = { id : 'user_1'}
+    const user = null;
     const [task, setTask] = useState(null);
     const [project, setProject] = useState(null);
-    const [comments, setComments] = useState([]);
+    const [comments] = useState([]);
     const [newComment, setNewComment] = useState("");
     const [loading, setLoading] = useState(true);
 
-    const { currentWorkspace } = useSelector((state) => state.workspace);
+    const workspace = useSelector((state) => state.workspace);
 
     const fetchComments = async () => {
 
     };
 
-    const fetchTaskDetails = async () => {
+    const fetchTaskDetails = useCallback(async () => {
         setLoading(true);
         if (!projectId || !taskId) return;
 
-        const proj = currentWorkspace.projects.find((p) => p.id === projectId);
+        const proj = workspace?.projects?.find((p) => p.id === projectId);
         if (!proj) return;
 
-        const tsk = proj.tasks.find((t) => t.id === taskId);
+        const tsk = proj?.tasks?.find((t) => t.id === taskId);
         if (!tsk) return;
 
         setTask(tsk);
         setProject(proj);
         setLoading(false);
-    };
+    }, [workspace, projectId, taskId]);
 
     const handleAddComment = async () => {
         if (!newComment.trim()) return;
@@ -47,15 +45,11 @@ const TaskDetails = () => {
 
             toast.loading("Adding comment...");
 
-            //  Simulate API call
-            await new Promise((resolve) => setTimeout(resolve, 2000));
-
-            const dummyComment = { id: Date.now(), user: { id: 1, name: "User", image: assets.profile_img_a }, content: newComment, createdAt: new Date() };
-            
-            setComments((prev) => [...prev, dummyComment]);
+            // TODO: Connect to API
+            // TODO: setComments(apiResponse)
             setNewComment("");
             toast.dismissAll();
-            toast.success("Comment added.");
+            toast.success("Comment functionality pending API connection.");
         } catch (error) {
             toast.dismissAll();
             toast.error(error?.response?.data?.message || error.message);
@@ -63,7 +57,7 @@ const TaskDetails = () => {
         }
     };
 
-    useEffect(() => { fetchTaskDetails(); }, [taskId]);
+    useEffect(() => { fetchTaskDetails(); }, [taskId, fetchTaskDetails]);
 
     useEffect(() => {
         if (taskId && task) {

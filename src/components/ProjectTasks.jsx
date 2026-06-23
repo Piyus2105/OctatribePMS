@@ -1,9 +1,9 @@
 import { format } from "date-fns";
 import toast from "react-hot-toast";
-import { useDispatch } from "react-redux";
+import { useDispatch, useSelector } from "react-redux";
 import { useState, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
-import { deleteTask, updateTask } from "../features/workspaceSlice";
+import { deleteTaskFromDB, updateTask } from "../features/workspaceSlice";
 import { Bug, CalendarIcon, GitCommit, MessageSquare, Square, Trash, XIcon, Zap } from "lucide-react";
 
 const typeIcons = {
@@ -23,6 +23,9 @@ const priorityTexts = {
 const ProjectTasks = ({ tasks }) => {
     const dispatch = useDispatch();
     const navigate = useNavigate();
+    const { members } = useSelector(state => state.workspace);
+    const { user } = useSelector(state => state.auth || {});
+    const isAdmin = user?.role === 'admin';
     const [selectedTasks, setSelectedTasks] = useState([]);
 
     const [filters, setFilters] = useState({
@@ -33,12 +36,12 @@ const ProjectTasks = ({ tasks }) => {
     });
 
     const assigneeList = useMemo(
-        () => Array.from(new Set(tasks.map((t) => t.assignee?.name).filter(Boolean))),
+        () => Array.from(new Set(tasks?.map((t) => t.assignee?.name).filter(Boolean) || [])),
         [tasks]
     );
 
     const filteredTasks = useMemo(() => {
-        return tasks.filter((task) => {
+        return tasks?.filter((task) => {
             const { status, type, priority, assignee } = filters;
             return (
                 (!status || task.status === status) &&
@@ -46,7 +49,7 @@ const ProjectTasks = ({ tasks }) => {
                 (!priority || task.priority === priority) &&
                 (!assignee || task.assignee?.name === assignee)
             );
-        });
+        }) || [];
     }, [filters, tasks]);
 
     const handleFilterChange = (e) => {
@@ -58,8 +61,7 @@ const ProjectTasks = ({ tasks }) => {
         try {
             toast.loading("Updating status...");
 
-            //  Simulate API call
-            await new Promise((resolve) => setTimeout(resolve, 2000));
+            // TODO: Connect to API
 
             let updatedTask = structuredClone(tasks.find((t) => t.id === taskId));
             updatedTask.status = newStatus;
@@ -75,18 +77,16 @@ const ProjectTasks = ({ tasks }) => {
 
     const handleDelete = async () => {
         try {
-            const confirm = window.confirm("Are you sure you want to delete the selected tasks?");
+            const confirm = window.confirm("Are you sure you want to delete the selected tasks? This action cannot be undone.");
             if (!confirm) return;
 
             toast.loading("Deleting tasks...");
 
-            //  Simulate API call
-            await new Promise((resolve) => setTimeout(resolve, 2000));
-
-            dispatch(deleteTask(selectedTasks));
+            dispatch(deleteTaskFromDB(selectedTasks));
 
             toast.dismissAll();
             toast.success("Tasks deleted successfully");
+            setSelectedTasks([]);
         } catch (error) {
             toast.dismissAll();
             toast.error(error?.response?.data?.message || error.message);
@@ -140,7 +140,7 @@ const ProjectTasks = ({ tasks }) => {
                     </button>
                 )}
 
-                {selectedTasks.length > 0 && (
+                {isAdmin && selectedTasks.length > 0 && (
                     <button type="button" onClick={handleDelete} className="px-3 py-1 flex items-center gap-2 rounded bg-gradient-to-br from-indigo-400 to-indigo-500 text-zinc-100 dark:text-zinc-200 text-sm transition-colors" >
                         <Trash className="size-3" /> Delete
                     </button>
@@ -156,7 +156,7 @@ const ProjectTasks = ({ tasks }) => {
                             <thead className="text-xs uppercase dark:bg-zinc-800/70 text-zinc-500 dark:text-zinc-400 ">
                                 <tr>
                                     <th className="pl-2 pr-1">
-                                        <input onChange={() => selectedTasks.length > 1 ? setSelectedTasks([]) : setSelectedTasks(tasks.map((t) => t.id))} checked={selectedTasks.length === tasks.length} type="checkbox" className="size-3 accent-zinc-600 dark:accent-zinc-500" />
+                                        <input onChange={() => selectedTasks.length > 1 ? setSelectedTasks([]) : setSelectedTasks(tasks?.map((t) => t.id) || [])} checked={selectedTasks.length === tasks.length} type="checkbox" className="size-3 accent-zinc-600 dark:accent-zinc-500" />
                                     </th>
                                     <th className="px-4 pl-0 py-3">Title</th>
                                     <th className="px-4 py-3">Type</th>
@@ -171,6 +171,14 @@ const ProjectTasks = ({ tasks }) => {
                                     filteredTasks.map((task) => {
                                         const { icon: Icon, color } = typeIcons[task.type] || {};
                                         const { background, prioritycolor } = priorityTexts[task.priority] || {};
+
+                                        const assignedMember = (members || []).find(
+                                            (m) => (m.id && (m.id === task?.assignee_id || m.id === task?.assigneeId)) || 
+                                                   (m.user?.id && (m.user?.id === task?.assignee_id || m.user?.id === task?.assigneeId))
+                                        );
+                                        const memberData = assignedMember?.user || assignedMember;
+                                        const assigneeName = memberData?.name || 'Unassigned';
+                                        const assigneeInitial = memberData?.name ? memberData.name.charAt(0).toUpperCase() : '?';
 
                                         return (
                                             <tr key={task.id} onClick={() => navigate(`/taskDetails?projectId=${task.projectId}&taskId=${task.id}`)} className=" border-t border-zinc-300 dark:border-zinc-800 group hover:bg-zinc-50 dark:hover:bg-zinc-700 transition-all cursor-pointer" >
@@ -198,8 +206,18 @@ const ProjectTasks = ({ tasks }) => {
                                                 </td>
                                                 <td className="px-4 py-2">
                                                     <div className="flex items-center gap-2">
-                                                        <img src={task.assignee?.image} className="size-5 rounded-full" alt="avatar" />
-                                                        {task.assignee?.name || "-"}
+                                                        {assignedMember ? (
+                                                            <>
+                                                                <div className="size-6 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center text-xs font-medium">
+                                                                    {assigneeInitial}
+                                                                </div>
+                                                                <span className="text-sm text-zinc-600 dark:text-zinc-400">
+                                                                    {assigneeName}
+                                                                </span>
+                                                            </>
+                                                        ) : (
+                                                            <span className="text-sm text-zinc-400 italic">Unassigned</span>
+                                                        )}
                                                     </div>
                                                 </td>
                                                 <td className="px-4 py-2">
@@ -229,6 +247,14 @@ const ProjectTasks = ({ tasks }) => {
                                 const { icon: Icon, color } = typeIcons[task.type] || {};
                                 const { background, prioritycolor } = priorityTexts[task.priority] || {};
 
+                                const assignedMember = (members || []).find(
+                                    (m) => (m.id && (m.id === task?.assignee_id || m.id === task?.assigneeId)) || 
+                                           (m.user?.id && (m.user?.id === task?.assignee_id || m.user?.id === task?.assigneeId))
+                                );
+                                const memberData = assignedMember?.user || assignedMember;
+                                const assigneeName = memberData?.name || 'Unassigned';
+                                const assigneeInitial = memberData?.name ? memberData.name.charAt(0).toUpperCase() : '?';
+
                                 return (
                                     <div key={task.id} className=" dark:bg-gradient-to-br dark:from-zinc-800/70 dark:to-zinc-900/50 border border-zinc-300 dark:border-zinc-800 rounded-lg p-4 flex flex-col gap-2">
                                         <div className="flex items-center justify-between">
@@ -256,9 +282,19 @@ const ProjectTasks = ({ tasks }) => {
                                             </select>
                                         </div>
 
-                                        <div className="flex items-center gap-2 text-sm text-zinc-700 dark:text-zinc-300">
-                                            <img src={task.assignee?.image} className="size-5 rounded-full" alt="avatar" />
-                                            {task.assignee?.name || "-"}
+                                        <div className="flex items-center gap-2 text-sm text-zinc-700 dark:text-zinc-300 mt-2">
+                                            {assignedMember ? (
+                                                <>
+                                                    <div className="size-6 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center text-xs font-medium">
+                                                        {assigneeInitial}
+                                                    </div>
+                                                    <span className="text-sm text-zinc-600 dark:text-zinc-400">
+                                                        {assigneeName}
+                                                    </span>
+                                                </>
+                                            ) : (
+                                                <span className="text-sm text-zinc-400 italic">Unassigned</span>
+                                            )}
                                         </div>
 
                                         <div className="flex items-center gap-2 text-sm text-zinc-600 dark:text-zinc-400">

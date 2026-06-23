@@ -3,8 +3,8 @@ import { useEffect, useState } from "react";
 import { useSelector } from "react-redux";
 
 export default function StatsGrid() {
-    const currentWorkspace = useSelector(
-        (state) => state?.workspace?.currentWorkspace || null
+    const workspace = useSelector(
+        (state) => state?.workspace || null
     );
 
     const [stats, setStats] = useState({
@@ -20,7 +20,7 @@ export default function StatsGrid() {
             icon: FolderOpen,
             title: "Total Projects",
             value: stats.totalProjects,
-            subtitle: `projects in ${currentWorkspace?.name}`,
+            subtitle: `projects in Company HQ`,
             bgColor: "bg-blue-500/10",
             textColor: "text-blue-500",
         },
@@ -51,31 +51,31 @@ export default function StatsGrid() {
     ];
 
     useEffect(() => {
-        if (currentWorkspace) {
+        if (workspace) {
             setStats({
-                totalProjects: currentWorkspace.projects.length,
-                activeProjects: currentWorkspace.projects.filter(
-                    (p) => p.status !== "CANCELLED" && p.status !== "COMPLETED"
+                totalProjects: (workspace.projects || []).length,
+                activeProjects: (workspace.projects || []).filter(
+                    (p) => p?.status !== "CANCELLED" && p?.status !== "COMPLETED"
                 ).length,
-                completedProjects: currentWorkspace.projects
-                    .filter((p) => p.status === "COMPLETED")
-                    .reduce((acc, project) => acc + project.tasks.length, 0),
-                myTasks: currentWorkspace.projects.reduce(
+                completedProjects: (workspace.projects || [])
+                    .filter((p) => p?.status === "COMPLETED")
+                    .reduce((acc, project) => acc + (project.tasks || []).length, 0),
+                myTasks: (workspace.projects || []).reduce(
                     (acc, project) =>
                         acc +
-                        project.tasks.filter(
-                            (t) => t.assignee?.email === currentWorkspace.owner.email
+                        (project.tasks || []).filter(
+                            (t) => t?.assignee?.email === workspace?.owner?.email
                         ).length,
                     0
                 ),
-                overdueIssues: currentWorkspace.projects.reduce(
+                overdueIssues: (workspace.projects || []).reduce(
                     (acc, project) =>
-                        acc + project.tasks.filter((t) => t.due_date < new Date()).length,
+                        acc + (project.tasks || []).filter((t) => t?.due_date && new Date(t.due_date) < new Date()).length,
                     0
                 ),
             });
         }
-    }, [currentWorkspace]);
+    }, [workspace]);
 
     return (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 my-9">

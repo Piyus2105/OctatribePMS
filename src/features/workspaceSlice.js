@@ -1,110 +1,265 @@
-import { createSlice } from "@reduxjs/toolkit";
-import { dummyWorkspaces } from "../assets/assets";
+import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
+import { supabase } from "../lib/supabaseClient";
+
+export const fetchProjects = createAsyncThunk(
+    'workspace/fetchProjects',
+    async (_, { getState, rejectWithValue }) => {
+        try {
+            const { user } = getState().auth;
+            const isAdmin = user?.role === 'admin';
+
+            const { data, error } = await supabase.from('projects').select('*');
+            if (error) throw error;
+
+            if (isAdmin) return data;
+
+            // Regular users only see projects where they are the lead OR in the team_members array
+            return data.filter(p => 
+                p.lead_id === user?.id || 
+                (p.team_members || []).includes(user?.id)
+            );
+        } catch (error) {
+            return rejectWithValue(error.message);
+        }
+    }
+);
+
+export const fetchTasks = createAsyncThunk(
+    'workspace/fetchTasks',
+    async (_, { getState, rejectWithValue }) => {
+        try {
+            const { user } = getState().auth;
+            const isAdmin = user?.role === 'admin';
+
+            const { data, error } = await supabase.from('tasks').select('*');
+            if (error) throw error;
+
+            if (isAdmin) return data;
+
+            // To allow collaboration, users see tasks explicitly assigned to them, 
+            // OR any tasks that belong to the projects they are permitted to see.
+            const { projects } = getState().workspace;
+            const permittedProjectIds = (projects || []).map(p => p.id);
+
+            return data.filter(t => 
+                t.assignee_id === user?.id || 
+                permittedProjectIds.includes(t.project_id)
+            );
+        } catch (error) {
+            return rejectWithValue(error.message);
+        }
+    }
+);
+
+export const fetchTeamMembers = createAsyncThunk("workspace/fetchTeamMembers", async () => {
+    const { data, error } = await supabase.from("profiles").select("*");
+    if (error) throw error;
+    return data;
+});
+
+export const addProjectToDB = createAsyncThunk("workspace/addProjectToDB", async (project) => {
+    const statusMap = {
+        'PLANNING': 'Planning',
+        'ACTIVE': 'In Progress',
+        'COMPLETED': 'Completed',
+        'ON_HOLD': 'On Hold',
+        'CANCELLED': 'On Hold'
+    };
+    
+    const formatPriority = (val) => {
+        const validPriorities = ['Low', 'Medium', 'High', 'Urgent'];
+        const match = validPriorities.find(p => p.toLowerCase() === String(val || '').toLowerCase());
+        return match || 'Medium';
+    };
+    
+    const sanitizedProject = {
+        title: project.name || project.projectName || project.title,
+        description: project.description || null,
+        status: statusMap[project.status] || 'Planning',
+        priority: formatPriority(project.priority),
+        start_date: project.start_date || project.startDate || null,
+        due_date: project.end_date || project.endDate || project.due_date || project.dueDate || null,
+        lead_id: project.team_lead || project.leadId || null,
+        team_members: project.team_members || project.teamMembers || [],
+        progress: project.progress || 0
+    };
+
+    // Use .select().single() to return the created object directly
+    const { data, error } = await supabase.from("projects").insert([sanitizedProject]).select().single();
+    if (error) throw error;
+    return data;
+});
+
+export const addTaskToDB = createAsyncThunk("workspace/addTaskToDB", async (payload) => {
+    const statusMap = {
+        'TODO': 'To Do',
+        'IN_PROGRESS': 'In Progress',
+        'DONE': 'Done',
+        'To Do': 'To Do',
+        'In Progress': 'In Progress',
+        'Done': 'Done'
+    };
+
+    const formatPriority = (val) => {
+        const validPriorities = ['Low', 'Medium', 'High', 'Urgent'];
+        const match = validPriorities.find(p => p.toLowerCase() === String(val || '').toLowerCase());
+        return match || 'Medium';
+    };
+
+    const statusStr = payload.status || 'To Do';
+
+    const sanitizedPayload = {
+        project_id: payload.projectId ? payload.projectId : null, // CRITICAL: Must be a valid UUID
+        title: payload.title || payload.taskName,
+        description: payload.description || null,
+        status: statusMap[statusStr] || statusStr, // Ensure casing matches your DB check constraints
+        priority: formatPriority(payload.priority),
+        type: payload.type || 'TASK',
+        assignee_id: payload.assigneeId ? payload.assigneeId : null, // Convert empty string to null safely
+        due_date: payload.due_date || payload.dueDate || payload.end_date || payload.endDate ? payload.due_date || payload.dueDate || payload.end_date || payload.endDate : null
+    };
+
+    const { data, error } = await supabase.from("tasks").insert([sanitizedPayload]).select().single();
+    if (error) throw error;
+    return data;
+});
+
+export const updateProjectMembers = createAsyncThunk(
+    'workspace/updateProjectMembers',
+    async ({ projectId, teamMembers }, { rejectWithValue }) => {
+        try {
+            const { data, error } = await supabase
+                .from('projects')
+                .update({ team_members: teamMembers }) // Ensure snake_case for DB
+                .eq('id', projectId)
+                .select()
+                .single();
+            
+            if (error) throw error;
+            return data;
+        } catch (error) {
+            return rejectWithValue(error.message);
+        }
+    }
+);
+
+export const deleteProjectFromDB = createAsyncThunk(
+    'workspace/deleteProjectFromDB',
+    async (projectId, { rejectWithValue }) => {
+        try {
+            const { error } = await supabase.from('projects').delete().eq('id', projectId);
+            if (error) throw error;
+            return projectId;
+        } catch (error) {
+            return rejectWithValue(error.message);
+        }
+    }
+);
+
+export const deleteTaskFromDB = createAsyncThunk(
+    'workspace/deleteTaskFromDB',
+    async (taskIdOrArray, { rejectWithValue }) => {
+        try {
+            const query = supabase.from('tasks').delete();
+            if (Array.isArray(taskIdOrArray)) {
+                query.in('id', taskIdOrArray);
+            } else {
+                query.eq('id', taskIdOrArray);
+            }
+            const { error } = await query;
+            if (error) throw error;
+            return taskIdOrArray;
+        } catch (error) {
+            return rejectWithValue(error.message);
+        }
+    }
+);
 
 const initialState = {
-    workspaces: dummyWorkspaces || [],
-    currentWorkspace: dummyWorkspaces[1],
+    projects: [],
+    tasks: [],
+    members: [],
     loading: false,
+    error: null,
 };
 
 const workspaceSlice = createSlice({
     name: "workspace",
     initialState,
     reducers: {
-        setWorkspaces: (state, action) => {
-            state.workspaces = action.payload;
+        setProjects: (state, action) => {
+            state.projects = action.payload;
         },
-        setCurrentWorkspace: (state, action) => {
-            localStorage.setItem("currentWorkspaceId", action.payload);
-            state.currentWorkspace = state.workspaces.find((w) => w.id === action.payload);
+        setMembers: (state, action) => {
+            state.members = action.payload;
         },
-        addWorkspace: (state, action) => {
-            state.workspaces.push(action.payload);
-
-            // set current workspace to the new workspace
-            if (state.currentWorkspace?.id !== action.payload.id) {
-                state.currentWorkspace = action.payload;
-            }
-        },
-        updateWorkspace: (state, action) => {
-            state.workspaces = state.workspaces.map((w) =>
-                w.id === action.payload.id ? action.payload : w
-            );
-
-            // if current workspace is updated, set it to the updated workspace
-            if (state.currentWorkspace?.id === action.payload.id) {
-                state.currentWorkspace = action.payload;
-            }
-        },
-        deleteWorkspace: (state, action) => {
-            state.workspaces = state.workspaces.filter((w) => w._id !== action.payload);
-        },
-        addProject: (state, action) => {
-            state.currentWorkspace.projects.push(action.payload);
-            // find workspace by id and add project to it
-            state.workspaces = state.workspaces.map((w) =>
-                w.id === state.currentWorkspace.id ? { ...w, projects: w.projects.concat(action.payload) } : w
-            );
-        },
-        addTask: (state, action) => {
-
-            state.currentWorkspace.projects = state.currentWorkspace.projects.map((p) => {
-                console.log(p.id, action.payload.projectId, p.id === action.payload.projectId);
-                if (p.id === action.payload.projectId) {
-                    p.tasks.push(action.payload);
+        addMember: (state, action) => {
+            const { name, email, role } = action.payload;
+            const newMember = {
+                role: role,
+                user: {
+                    id: crypto.randomUUID(),
+                    name: name,
+                    email: email,
+                    image: `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=random`
                 }
-                return p;
-            });
-
-            // find workspace and project by id and add task to it
-            state.workspaces = state.workspaces.map((w) =>
-                w.id === state.currentWorkspace.id ? {
-                    ...w, projects: w.projects.map((p) =>
-                        p.id === action.payload.projectId ? { ...p, tasks: p.tasks.concat(action.payload) } : p
-                    )
-                } : w
-            );
+            };
+            state.members.push(newMember);
         },
         updateTask: (state, action) => {
-            state.currentWorkspace.projects.map((p) => {
-                if (p.id === action.payload.projectId) {
-                    p.tasks = p.tasks.map((t) =>
-                        t.id === action.payload.id ? action.payload : t
-                    );
-                }
-            });
-            // find workspace and project by id and update task in it
-            state.workspaces = state.workspaces.map((w) =>
-                w.id === state.currentWorkspace.id ? {
-                    ...w, projects: w.projects.map((p) =>
-                        p.id === action.payload.projectId ? {
-                            ...p, tasks: p.tasks.map((t) =>
-                                t.id === action.payload.id ? action.payload : t
-                            )
-                        } : p
-                    )
-                } : w
+            state.tasks = state.tasks.map((t) =>
+                t.id === action.payload.id ? action.payload : t
             );
         },
         deleteTask: (state, action) => {
-            state.currentWorkspace.projects.map((p) => {
-                p.tasks = p.tasks.filter((t) => !action.payload.includes(t.id));
-                return p;
-            });
-            // find workspace and project by id and delete task from it
-            state.workspaces = state.workspaces.map((w) =>
-                w.id === state.currentWorkspace.id ? {
-                    ...w, projects: w.projects.map((p) =>
-                        p.id === action.payload.projectId ? {
-                            ...p, tasks: p.tasks.filter((t) => !action.payload.includes(t.id))
-                        } : p
-                    )
-                } : w
-            );
+            state.tasks = state.tasks.filter((t) => !action.payload.includes(t.id));
         }
-
+    },
+    extraReducers: (builder) => {
+        builder
+            .addCase(fetchProjects.pending, (state) => { state.loading = true; state.error = null; })
+            .addCase(fetchProjects.fulfilled, (state, action) => { state.loading = false; state.projects = action.payload || []; })
+            .addCase(fetchProjects.rejected, (state, action) => { state.loading = false; state.error = action.error.message; })
+            
+            .addCase(fetchTasks.pending, (state) => { state.loading = true; state.error = null; })
+            .addCase(fetchTasks.fulfilled, (state, action) => { state.loading = false; state.tasks = action.payload || []; })
+            .addCase(fetchTasks.rejected, (state, action) => { state.loading = false; state.error = action.error.message; })
+            
+            .addCase(fetchTeamMembers.pending, (state) => { state.loading = true; state.error = null; })
+            .addCase(fetchTeamMembers.fulfilled, (state, action) => { state.loading = false; state.members = action.payload || []; })
+            .addCase(fetchTeamMembers.rejected, (state, action) => { state.loading = false; state.error = action.error.message; })
+            
+            .addCase(addProjectToDB.fulfilled, (state, action) => { state.projects.push(action.payload); })
+            .addCase(addTaskToDB.pending, (state) => { state.loading = true; state.error = null; })
+            .addCase(addTaskToDB.fulfilled, (state, action) => { 
+                state.loading = false; 
+                if (action.payload) {
+                    state.tasks.push(action.payload);
+                    const project = state.projects.find(p => p.id === action.payload.project_id);
+                    if (project) {
+                        if (!project.tasks) project.tasks = [];
+                        project.tasks.push(action.payload);
+                    }
+                }
+            })
+            .addCase(addTaskToDB.rejected, (state, action) => { state.loading = false; state.error = action.error.message; })
+            .addCase(updateProjectMembers.fulfilled, (state, action) => {
+                const index = state.projects.findIndex(p => p.id === action.payload.id);
+                if (index !== -1) {
+                    // Retain locally populated fields like 'tasks' if needed, or simply update fields
+                    state.projects[index] = { ...state.projects[index], ...action.payload };
+                }
+            })
+            .addCase(deleteProjectFromDB.fulfilled, (state, action) => {
+                state.projects = state.projects.filter(p => p.id !== action.payload);
+            })
+            .addCase(deleteTaskFromDB.fulfilled, (state, action) => {
+                const idsToDelete = Array.isArray(action.payload) ? action.payload : [action.payload];
+                state.tasks = state.tasks.filter(t => !idsToDelete.includes(t.id));
+            });
     }
 });
 
-export const { setWorkspaces, setCurrentWorkspace, addWorkspace, updateWorkspace, deleteWorkspace, addProject, addTask, updateTask, deleteTask } = workspaceSlice.actions;
+export const { setProjects, setMembers, addMember, updateTask, deleteTask } = workspaceSlice.actions;
 export default workspaceSlice.reducer;
+

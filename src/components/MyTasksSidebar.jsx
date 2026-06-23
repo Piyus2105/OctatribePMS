@@ -7,7 +7,7 @@ function MyTasksSidebar() {
 
     const user = { id: 'user_1' }
 
-    const { currentWorkspace } = useSelector((state) => state.workspace);
+    const workspace = useSelector((state) => state.workspace);
     const [showMyTasks, setShowMyTasks] = useState(false);
     const [myTasks, setMyTasks] = useState([]);
 
@@ -28,17 +28,17 @@ function MyTasksSidebar() {
 
     const fetchUserTasks = () => {
         const userId = user?.id || '';
-        if (!userId || !currentWorkspace) return;
-        const currentWorkspaceTasks = currentWorkspace.projects.flatMap((project) => {
-            return project.tasks.filter((task) => task?.assignee?.id === userId);
+        if (!userId || !workspace) return;
+        const workspaceTasks = (workspace.projects || []).flatMap((project) => {
+            return (project.tasks || []).filter((task) => task?.assignee?.id === userId);
         });
 
-        setMyTasks(currentWorkspaceTasks);
+        setMyTasks(workspaceTasks);
     }
 
     useEffect(() => {
         fetchUserTasks()
-    }, [currentWorkspace])
+    }, [workspace])
 
     return (
         <div className="mt-6 px-3">
@@ -66,15 +66,15 @@ function MyTasksSidebar() {
                             </div>
                         ) : (
                             myTasks.map((task, index) => (
-                                <Link key={index} to={`/taskDetails?projectId=${task.projectId}&taskId=${task.id}`} className="w-full rounded-lg transition-all duration-200 text-gray-700 dark:text-zinc-300 hover:bg-gray-100 dark:hover:bg-zinc-800 hover:text-black dark:hover:text-white" >
+                                <Link key={task?.id || index} to={`/taskDetails?projectId=${task?.projectId}&taskId=${task?.id}`} className="w-full rounded-lg transition-all duration-200 text-gray-700 dark:text-zinc-300 hover:bg-gray-100 dark:hover:bg-zinc-800 hover:text-black dark:hover:text-white" >
                                     <div className="flex items-center gap-2 px-3 py-2 w-full min-w-0">
-                                        <div className={`w-2 h-2 rounded-full ${getTaskStatusColor(task.status)} flex-shrink-0`} />
+                                        <div className={`w-2 h-2 rounded-full ${getTaskStatusColor(task?.status)} flex-shrink-0`} />
                                         <div className="flex-1 min-w-0">
                                             <p className="text-xs font-medium truncate">
-                                                {task.title}
+                                                {task?.title}
                                             </p>
                                             <p className="text-xs text-gray-500 dark:text-zinc-500 lowercase">
-                                                {task.status.replace('_', ' ')}
+                                                {task?.status?.replace('_', ' ') || ''}
                                             </p>
                                         </div>
                                     </div>

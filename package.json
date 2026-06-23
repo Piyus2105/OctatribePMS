@@ -11,9 +11,11 @@
   },
   "dependencies": {
     "@reduxjs/toolkit": "^2.8.2",
+    "@supabase/supabase-js": "^2.108.2",
     "@tailwindcss/vite": "^4.1.12",
     "date-fns": "^4.1.0",
     "lucide-react": "^0.540.0",
+    "papaparse": "^5.5.4",
     "react": "^19.1.1",
     "react-dom": "^19.1.1",
     "react-hot-toast": "^2.6.0",

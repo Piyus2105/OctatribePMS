@@ -1,12 +1,15 @@
 import { useState } from "react";
 import { Calendar as CalendarIcon } from "lucide-react";
-import { useSelector } from "react-redux";
+import { useSelector, useDispatch } from "react-redux";
 import { format } from "date-fns";
+import { addTaskToDB } from "../features/workspaceSlice";
 
 export default function CreateTaskDialog({ showCreateTask, setShowCreateTask, projectId }) {
-    const currentWorkspace = useSelector((state) => state.workspace?.currentWorkspace || null);
-    const project = currentWorkspace?.projects.find((p) => p.id === projectId);
-    const teamMembers = project?.members || [];
+    const members = useSelector((state) => state.workspace.members || []);
+    const projects = useSelector((state) => state.workspace.projects || []);
+    const dispatch = useDispatch();
+    
+    const currentProject = projects.find(p => p.id === projectId);
 
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [formData, setFormData] = useState({
@@ -14,16 +17,48 @@ export default function CreateTaskDialog({ showCreateTask, setShowCreateTask, pr
         description: "",
         type: "TASK",
         status: "TODO",
-        priority: "MEDIUM",
+        priority: "Medium",
         assigneeId: "",
         due_date: "",
     });
 
     const handleSubmit = async (e) => {
         e.preventDefault();
+        setIsSubmitting(true);
 
+        const newTask = {
+            ...formData,
+            projectId,
+        };
 
+        try {
+            await dispatch(addTaskToDB(newTask)).unwrap();
+            
+            setFormData({
+                title: "",
+                description: "",
+                type: "TASK",
+                status: "TODO",
+                priority: "Medium",
+                assigneeId: "",
+                due_date: "",
+            });
+            
+            setShowCreateTask(false);
+        } catch (err) {
+            console.error("Failed to create task:", err);
+        } finally {
+            setIsSubmitting(false);
+        }
     };
+
+    // 1. Get the array of UUIDs assigned to this project
+    const projectMemberIds = currentProject?.team_members || currentProject?.teamMembers || currentProject?.members || [];
+
+    // 2. Filter the global members array to ONLY include people in this project
+    const projectMembers = (members || []).filter(member => 
+        projectMemberIds.includes(member.id) || projectMemberIds.includes(member?.user?.id)
+    );
 
     return showCreateTask ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/20 dark:bg-black/60 backdrop-blur">
@@ -59,9 +94,10 @@ export default function CreateTaskDialog({ showCreateTask, setShowCreateTask, pr
                         <div className="space-y-1">
                             <label className="text-sm font-medium">Priority</label>
                             <select value={formData.priority} onChange={(e) => setFormData({ ...formData, priority: e.target.value })} className="w-full rounded dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 px-3 py-2 text-zinc-900 dark:text-zinc-200 text-sm mt-1"                             >
-                                <option value="LOW">Low</option>
-                                <option value="MEDIUM">Medium</option>
-                                <option value="HIGH">High</option>
+                                <option value="Low">Low</option>
+                                <option value="Medium">Medium</option>
+                                <option value="High">High</option>
+                                <option value="Urgent">Urgent</option>
                             </select>
                         </div>
                     </div>
@@ -72,9 +108,9 @@ export default function CreateTaskDialog({ showCreateTask, setShowCreateTask, pr
                             <label className="text-sm font-medium">Assignee</label>
                             <select value={formData.assigneeId} onChange={(e) => setFormData({ ...formData, assigneeId: e.target.value })} className="w-full rounded dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 px-3 py-2 text-zinc-900 dark:text-zinc-200 text-sm mt-1" >
                                 <option value="">Unassigned</option>
-                                {teamMembers.map((member) => (
-                                    <option key={member?.user.id} value={member?.user.id}>
-                                        {member?.user.email}
+                                {projectMembers.filter(Boolean).map((member) => (
+                                    <option key={member?.id || member?.user?.id || Math.random()} value={member?.id || member?.user?.id}>
+                                        {member?.name || member?.user?.name || member?.email || member?.user?.email || 'Unknown User'}
                                     </option>
                                 ))}
                             </select>

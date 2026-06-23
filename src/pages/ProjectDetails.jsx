@@ -1,12 +1,15 @@
 import { useState, useEffect } from "react";
 import { useSelector } from "react-redux";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowLeftIcon, PlusIcon, SettingsIcon, BarChart3Icon, CalendarIcon, FileStackIcon, ZapIcon } from "lucide-react";
+import { ArrowLeftIcon, PlusIcon, SettingsIcon, BarChart3Icon, CalendarIcon, FileStackIcon, ZapIcon, TrashIcon } from "lucide-react";
 import ProjectAnalytics from "../components/ProjectAnalytics";
 import ProjectSettings from "../components/ProjectSettings";
 import CreateTaskDialog from "../components/CreateTaskDialog";
+import ManageProjectTeamDialog from "../components/ManageProjectTeamDialog";
 import ProjectCalendar from "../components/ProjectCalendar";
 import ProjectTasks from "../components/ProjectTasks";
+import { deleteProjectFromDB } from "../features/workspaceSlice";
+import { useDispatch } from "react-redux";
 
 export default function ProjectDetail() {
 
@@ -15,12 +18,17 @@ export default function ProjectDetail() {
     const id = searchParams.get('id');
 
     const navigate = useNavigate();
-    const projects = useSelector((state) => state?.workspace?.currentWorkspace?.projects || []);
+    const projects = useSelector((state) => state?.workspace?.projects || []);
 
     const [project, setProject] = useState(null);
     const [tasks, setTasks] = useState([]);
     const [showCreateTask, setShowCreateTask] = useState(false);
+    const [showManageTeam, setShowManageTeam] = useState(false);
     const [activeTab, setActiveTab] = useState(tab || "tasks");
+    
+    const dispatch = useDispatch();
+    const { user } = useSelector(state => state.auth || {});
+    const isAdmin = user?.role === 'admin';
 
     useEffect(() => {
         if (tab) setActiveTab(tab);
@@ -28,7 +36,7 @@ export default function ProjectDetail() {
 
     useEffect(() => {
         if (projects && projects.length > 0) {
-            const proj = projects.find((p) => p.id === id);
+            const proj = projects?.find((p) => p.id === id);
             setProject(proj);
             setTasks(proj?.tasks || []);
         }
@@ -53,6 +61,13 @@ export default function ProjectDetail() {
         );
     }
 
+    const handleDeleteProject = () => {
+        if (window.confirm("Are you sure you want to delete this project? This action cannot be undone.")) {
+            dispatch(deleteProjectFromDB(project.id));
+            navigate('/projects');
+        }
+    };
+
     return (
         <div className="space-y-5 max-w-6xl mx-auto text-zinc-900 dark:text-white">
             {/* Header */}
@@ -68,24 +83,47 @@ export default function ProjectDetail() {
                         </span>
                     </div>
                 </div>
-                <button onClick={() => setShowCreateTask(true)} className="flex items-center gap-2 px-5 py-2 text-sm rounded bg-gradient-to-br from-blue-500 to-blue-600 text-white" >
-                    <PlusIcon className="size-4" />
-                    New Task
-                </button>
+                <div className="flex items-center gap-3">
+                    {isAdmin && (
+                        <button onClick={handleDeleteProject} className="flex items-center gap-2 px-3 py-2 text-sm rounded border border-red-200 text-red-500 hover:bg-red-50 dark:border-red-900/50 dark:hover:bg-red-900/20 transition-colors" title="Delete Project">
+                            <TrashIcon className="w-4 h-4" />
+                            Delete
+                        </button>
+                    )}
+                    <button onClick={() => setShowCreateTask(true)} className="flex items-center gap-2 px-5 py-2 text-sm rounded bg-gradient-to-br from-blue-500 to-blue-600 text-white" >
+                        <PlusIcon className="size-4" />
+                        New Task
+                    </button>
+                </div>
             </div>
 
             {/* Info Cards */}
             <div className="grid grid-cols-2 sm:flex flex-wrap gap-6">
                 {[
-                    { label: "Total Tasks", value: tasks.length, color: "text-zinc-900 dark:text-white" },
-                    { label: "Completed", value: tasks.filter((t) => t.status === "DONE").length, color: "text-emerald-700 dark:text-emerald-400" },
-                    { label: "In Progress", value: tasks.filter((t) => t.status === "IN_PROGRESS" || t.status === "TODO").length, color: "text-amber-700 dark:text-amber-400" },
-                    { label: "Team Members", value: project.members?.length || 0, color: "text-blue-700 dark:text-blue-400" },
+                    { label: "Total Tasks", value: tasks?.length || 0, color: "text-zinc-900 dark:text-white" },
+                    { label: "Completed", value: tasks?.filter((t) => t.status === "DONE")?.length || 0, color: "text-emerald-700 dark:text-emerald-400" },
+                    { label: "In Progress", value: tasks?.filter((t) => t.status === "IN_PROGRESS" || t.status === "TODO")?.length || 0, color: "text-amber-700 dark:text-amber-400" },
+                    { 
+                        label: "Team Members", 
+                        value: (project?.team_members || project?.teamMembers || project?.members || []).length, 
+                        color: "text-blue-700 dark:text-blue-400",
+                        action: (
+                            <button 
+                                onClick={() => setShowManageTeam(true)}
+                                className="ml-2 text-xs px-2 py-1 rounded bg-blue-100 text-blue-700 dark:bg-blue-500/20 dark:text-blue-400 hover:opacity-80 transition"
+                            >
+                                Manage
+                            </button>
+                        )
+                    },
                 ].map((card, idx) => (
                     <div key={idx} className=" dark:bg-gradient-to-br dark:from-zinc-800/70 dark:to-zinc-900/50 border border-zinc-200 dark:border-zinc-800 flex justify-between sm:min-w-60 p-4 py-2.5 rounded">
                         <div>
                             <div className="text-sm text-zinc-600 dark:text-zinc-400">{card.label}</div>
-                            <div className={`text-2xl font-bold ${card.color}`}>{card.value}</div>
+                            <div className={`text-2xl font-bold ${card.color} flex items-center`}>
+                                {card.value}
+                                {card.action}
+                            </div>
                         </div>
                         <ZapIcon className={`size-4 ${card.color}`} />
                     </div>
@@ -134,6 +172,9 @@ export default function ProjectDetail() {
 
             {/* Create Task Modal */}
             {showCreateTask && <CreateTaskDialog showCreateTask={showCreateTask} setShowCreateTask={setShowCreateTask} projectId={id} />}
+            
+            {/* Manage Team Modal */}
+            {showManageTeam && <ManageProjectTeamDialog showDialog={showManageTeam} setShowDialog={setShowManageTeam} currentProject={project} />}
         </div>
     );
 }

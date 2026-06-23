@@ -1,16 +1,16 @@
 import { useState } from "react";
 import { XIcon } from "lucide-react";
-import { useSelector } from "react-redux";
-
+import { useSelector, useDispatch } from "react-redux";
+import { addProjectToDB } from "../features/workspaceSlice";
 const CreateProjectDialog = ({ isDialogOpen, setIsDialogOpen }) => {
 
-    const { currentWorkspace } = useSelector((state) => state.workspace);
+    const workspace = useSelector((state) => state.workspace);
 
     const [formData, setFormData] = useState({
         name: "",
         description: "",
         status: "PLANNING",
-        priority: "MEDIUM",
+        priority: "Medium",
         start_date: "",
         end_date: "",
         team_members: [],
@@ -20,13 +20,34 @@ const CreateProjectDialog = ({ isDialogOpen, setIsDialogOpen }) => {
 
     const [isSubmitting, setIsSubmitting] = useState(false);
 
+    const dispatch = useDispatch();
+
     const handleSubmit = async (e) => {
         e.preventDefault();
-        
+        setIsSubmitting(true);
+        try {
+            await dispatch(addProjectToDB(formData)).unwrap();
+            setIsDialogOpen(false);
+            setFormData({
+                name: "",
+                description: "",
+                status: "PLANNING",
+                priority: "Medium",
+                start_date: "",
+                end_date: "",
+                team_members: [],
+                team_lead: "",
+                progress: 0,
+            });
+        } catch (err) {
+            console.error("Failed to add project:", err);
+        } finally {
+            setIsSubmitting(false);
+        }
     };
 
-    const removeTeamMember = (email) => {
-        setFormData((prev) => ({ ...prev, team_members: prev.team_members.filter(m => m !== email) }));
+    const removeTeamMember = (id) => {
+        setFormData((prev) => ({ ...prev, team_members: prev.team_members.filter(m => m !== id) }));
     };
 
     if (!isDialogOpen) return null;
@@ -39,9 +60,9 @@ const CreateProjectDialog = ({ isDialogOpen, setIsDialogOpen }) => {
                 </button>
 
                 <h2 className="text-xl font-medium mb-1">Create New Project</h2>
-                {currentWorkspace && (
+                {workspace && (
                     <p className="text-sm text-zinc-600 dark:text-zinc-400 mb-4">
-                        In workspace: <span className="text-blue-600 dark:text-blue-400">{currentWorkspace.name}</span>
+                        In: <span className="text-blue-600 dark:text-blue-400">Company HQ</span>
                     </p>
                 )}
 
@@ -74,9 +95,10 @@ const CreateProjectDialog = ({ isDialogOpen, setIsDialogOpen }) => {
                         <div>
                             <label className="block text-sm mb-1">Priority</label>
                             <select value={formData.priority} onChange={(e) => setFormData({ ...formData, priority: e.target.value })} className="w-full px-3 py-2 rounded dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 mt-1 text-zinc-900 dark:text-zinc-200 text-sm" >
-                                <option value="LOW">Low</option>
-                                <option value="MEDIUM">Medium</option>
-                                <option value="HIGH">High</option>
+                                <option value="Low">Low</option>
+                                <option value="Medium">Medium</option>
+                                <option value="High">High</option>
+                                <option value="Urgent">Urgent</option>
                             </select>
                         </div>
                     </div>
@@ -98,9 +120,9 @@ const CreateProjectDialog = ({ isDialogOpen, setIsDialogOpen }) => {
                         <label className="block text-sm mb-1">Project Lead</label>
                         <select value={formData.team_lead} onChange={(e) => setFormData({ ...formData, team_lead: e.target.value, team_members: e.target.value ? [...new Set([...formData.team_members, e.target.value])] : formData.team_members, })} className="w-full px-3 py-2 rounded dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 mt-1 text-zinc-900 dark:text-zinc-200 text-sm" >
                             <option value="">No lead</option>
-                            {currentWorkspace?.members?.map((member) => (
-                                <option key={member.user.email} value={member.user.email}>
-                                    {member.user.email}
+                            {(workspace?.members || []).filter(Boolean).map((member) => (
+                                <option key={member?.id || member?.user?.id || Math.random()} value={member?.id || member?.user?.id}>
+                                    {member?.email || member?.user?.email}
                                 </option>
                             ))}
                         </select>
@@ -117,25 +139,28 @@ const CreateProjectDialog = ({ isDialogOpen, setIsDialogOpen }) => {
                             }}
                         >
                             <option value="">Add team members</option>
-                            {currentWorkspace?.members
-                                ?.filter((email) => !formData.team_members.includes(email))
+                            {(workspace?.members || [])
+                                .filter(Boolean)
+                                .filter((member) => !formData.team_members.includes(member?.id || member?.user?.id))
                                 .map((member) => (
-                                    <option key={member.user.email} value={member.email}>
-                                        {member.user.email}
+                                    <option key={member?.id || member?.user?.id || Math.random()} value={member?.id || member?.user?.id}>
+                                        {member?.email || member?.user?.email}
                                     </option>
                                 ))}
                         </select>
 
                         {formData.team_members.length > 0 && (
                             <div className="flex flex-wrap gap-2 mt-2">
-                                {formData.team_members.map((email) => (
-                                    <div key={email} className="flex items-center gap-1 bg-blue-200/50 dark:bg-blue-500/20 text-blue-700 dark:text-blue-400 px-2 py-1 rounded-md text-sm" >
-                                        {email}
-                                        <button type="button" onClick={() => removeTeamMember(email)} className="ml-1 hover:bg-blue-300/30 dark:hover:bg-blue-500/30 rounded" >
+                                {formData.team_members.map((id) => {
+                                    const member = workspace?.members?.find(m => (m?.id === id) || (m?.user?.id === id));
+                                    return (
+                                    <div key={id} className="flex items-center gap-1 bg-blue-200/50 dark:bg-blue-500/20 text-blue-700 dark:text-blue-400 px-2 py-1 rounded-md text-sm" >
+                                        {member?.name || member?.email || member?.user?.email}
+                                        <button type="button" onClick={() => removeTeamMember(id)} className="ml-1 hover:bg-blue-300/30 dark:hover:bg-blue-500/30 rounded" >
                                             <XIcon className="w-3 h-3" />
                                         </button>
                                     </div>
-                                ))}
+                                )})}
                             </div>
                         )}
                     </div>
@@ -145,7 +170,7 @@ const CreateProjectDialog = ({ isDialogOpen, setIsDialogOpen }) => {
                         <button type="button" onClick={() => setIsDialogOpen(false)} className="px-4 py-2 rounded border border-zinc-300 dark:border-zinc-700 hover:bg-zinc-200 dark:hover:bg-zinc-800" >
                             Cancel
                         </button>
-                        <button disabled={isSubmitting || !currentWorkspace} className="px-4 py-2 rounded bg-gradient-to-br from-blue-500 to-blue-600 text-white dark:text-zinc-200" >
+                        <button disabled={isSubmitting || !workspace} className="px-4 py-2 rounded bg-gradient-to-br from-blue-500 to-blue-600 text-white dark:text-zinc-200" >
                             {isSubmitting ? "Creating..." : "Create Project"}
                         </button>
                     </div>

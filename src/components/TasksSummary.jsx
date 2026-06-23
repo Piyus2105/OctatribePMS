@@ -4,20 +4,20 @@ import { useSelector } from "react-redux";
 
 export default function TasksSummary() {
 
-    const { currentWorkspace } = useSelector((state) => state.workspace);
+    const workspace = useSelector((state) => state.workspace);
     const user = { id: 'user_1' }
     const [tasks, setTasks] = useState([]);
 
     // Get all tasks for all projects in current workspace
     useEffect(() => {
-        if (currentWorkspace) {
-            setTasks(currentWorkspace.projects.flatMap((project) => project.tasks));
+        if (workspace) {
+            setTasks((workspace.projects || []).flatMap((project) => project.tasks || []));
         }
-    }, [currentWorkspace]);
+    }, [workspace]);
 
-    const myTasks = tasks.filter(i => i.assigneeId === user.id);
-    const overdueTasks = tasks.filter(t => t.due_date && new Date(t.due_date) < new Date() && t.status !== 'DONE');
-    const inProgressIssues = tasks.filter(i => i.status === 'IN_PROGRESS');
+    const myTasks = (tasks || []).filter(i => i?.assignee_id === user?.id || i?.assigneeId === user?.id || i?.assignee?.id === user?.id);
+    const overdueTasks = (tasks || []).filter(t => t?.due_date && new Date(t.due_date) < new Date() && t?.status !== 'DONE');
+    const inProgressIssues = (tasks || []).filter(i => i?.status === 'IN_PROGRESS');
 
     const summaryCards = [
         {
@@ -68,12 +68,12 @@ export default function TasksSummary() {
                         ) : (
                             <div className="space-y-3">
                                 {card.items.map((issue) => (
-                                    <div key={issue.id} className="p-3 rounded-lg bg-zinc-50 dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer">
+                                    <div key={issue?.id || Math.random()} className="p-3 rounded-lg bg-zinc-50 dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer">
                                         <h4 className="text-sm font-medium text-gray-800 dark:text-white truncate">
-                                            {issue.title}
+                                            {issue?.title}
                                         </h4>
                                         <p className="text-xs text-gray-600 dark:text-zinc-400 capitalize mt-1">
-                                            {issue.type} • {issue.priority} priority
+                                            {issue?.type || 'Task'} • {issue?.priority || 'Medium'} priority
                                         </p>
                                     </div>
                                 ))}

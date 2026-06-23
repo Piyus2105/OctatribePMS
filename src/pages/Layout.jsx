@@ -4,6 +4,7 @@ import Sidebar from '../components/Sidebar'
 import { Outlet } from 'react-router-dom'
 import { useDispatch, useSelector } from 'react-redux'
 import { loadTheme } from '../features/themeSlice'
+import { fetchProjects, fetchTasks, fetchTeamMembers } from '../features/workspaceSlice'
 import { Loader2Icon } from 'lucide-react'
 
 const Layout = () => {
@@ -11,10 +12,13 @@ const Layout = () => {
     const { loading } = useSelector((state) => state.workspace)
     const dispatch = useDispatch()
 
-    // Initial load of theme
+    // Initial load of theme and data
     useEffect(() => {
         dispatch(loadTheme())
-    }, [])
+        dispatch(fetchProjects())
+        dispatch(fetchTasks())
+        dispatch(fetchTeamMembers())
+    }, [dispatch])
 
     if (loading) return (
         <div className='flex items-center justify-center h-screen bg-white dark:bg-zinc-950'>
