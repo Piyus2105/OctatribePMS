@@ -1,7 +1,5 @@
 import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8787';
-
 export const fetchProjects = createAsyncThunk(
     'workspace/fetchProjects',
     async (_, { getState, rejectWithValue }) => {
@@ -9,7 +7,7 @@ export const fetchProjects = createAsyncThunk(
             const { user } = getState().auth;
             const isAdmin = user?.role === 'admin';
 
-            const response = await fetch(`${API_URL}/api/projects`);
+            const response = await fetch(`/api/projects`);
             if (!response.ok) throw new Error("Failed to fetch projects");
             const data = await response.json();
 
@@ -33,7 +31,7 @@ export const fetchTasks = createAsyncThunk(
             const { user } = getState().auth;
             const isAdmin = user?.role === 'admin';
 
-            const response = await fetch(`${API_URL}/api/tasks`);
+            const response = await fetch(`/api/tasks`);
             if (!response.ok) throw new Error("Failed to fetch tasks");
             const data = await response.json();
 
@@ -55,7 +53,7 @@ export const fetchTasks = createAsyncThunk(
 );
 
 export const fetchTeamMembers = createAsyncThunk("workspace/fetchTeamMembers", async () => {
-    const response = await fetch(`${API_URL}/api/profiles`);
+    const response = await fetch(`/api/profiles`);
     if (!response.ok) throw new Error("Failed to fetch team members");
     return await response.json();
 });
@@ -87,7 +85,7 @@ export const addProjectToDB = createAsyncThunk("workspace/addProjectToDB", async
         progress: project.progress || 0
     };
 
-    const response = await fetch(`${API_URL}/api/projects`, {
+    const response = await fetch(`/api/projects`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(sanitizedProject)
@@ -126,7 +124,7 @@ export const addTaskToDB = createAsyncThunk("workspace/addTaskToDB", async (payl
         due_date: payload.due_date || payload.dueDate || payload.end_date || payload.endDate ? payload.due_date || payload.dueDate || payload.end_date || payload.endDate : null
     };
 
-    const response = await fetch(`${API_URL}/api/tasks`, {
+    const response = await fetch(`/api/tasks`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(sanitizedPayload)
@@ -140,7 +138,7 @@ export const updateProjectMembers = createAsyncThunk(
     'workspace/updateProjectMembers',
     async ({ projectId, teamMembers }, { rejectWithValue }) => {
         try {
-            const response = await fetch(`${API_URL}/api/projects/${projectId}/members`, {
+            const response = await fetch(`/api/projects/${projectId}/members`, {
                 method: "PUT",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ team_members: teamMembers })
@@ -158,7 +156,7 @@ export const deleteProjectFromDB = createAsyncThunk(
     'workspace/deleteProjectFromDB',
     async (projectId, { rejectWithValue }) => {
         try {
-            const response = await fetch(`${API_URL}/api/projects/${projectId}`, {
+            const response = await fetch(`/api/projects/${projectId}`, {
                 method: "DELETE"
             });
             if (!response.ok) throw new Error("Failed to delete project");
@@ -176,7 +174,7 @@ export const deleteTaskFromDB = createAsyncThunk(
             // Delete sequentially if array for simplicity
             const idsToDelete = Array.isArray(taskIdOrArray) ? taskIdOrArray : [taskIdOrArray];
             for (const id of idsToDelete) {
-                const response = await fetch(`${API_URL}/api/tasks/${id}`, {
+                const response = await fetch(`/api/tasks/${id}`, {
                     method: "DELETE"
                 });
                 if (!response.ok) throw new Error(`Failed to delete task ${id}`);

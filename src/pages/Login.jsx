@@ -13,7 +13,6 @@ const Login = () => {
 
     const navigate = useNavigate();
     const dispatch = useDispatch();
-    const API_URL = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8787';
 
     const handleLogin = async (e) => {
         e.preventDefault();
@@ -27,7 +26,7 @@ const Login = () => {
         }
 
         try {
-            const response = await fetch(`${API_URL}/api/login`, {
+            const response = await fetch(`/api/login`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ email, password })
