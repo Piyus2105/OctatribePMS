@@ -25,7 +25,7 @@ export default function Projects() {
         if (searchTerm) {
             filtered = filtered.filter(
                 (project) =>
-                    project.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                    (project.name || project.title)?.toLowerCase().includes(searchTerm.toLowerCase()) ||
                     project.description?.toLowerCase().includes(searchTerm.toLowerCase())
             );
         }

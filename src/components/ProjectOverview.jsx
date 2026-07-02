@@ -56,7 +56,7 @@ const ProjectOverview = () => {
                                 <div className="flex items-start justify-between mb-3">
                                     <div className="flex-1">
                                         <h3 className="font-semibold text-zinc-800 dark:text-zinc-300 mb-1">
-                                            {project.name}
+                                            {project.name || project.title}
                                         </h3>
                                         <p className="text-sm text-zinc-600 dark:text-zinc-400 line-clamp-2">
                                             {project.description || 'No description'}

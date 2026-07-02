@@ -77,7 +77,7 @@ export default function ProjectDetail() {
                         <ArrowLeftIcon className="w-4 h-4" />
                     </button>
                     <div className="flex items-center gap-3">
-                        <h1 className="text-xl font-medium">{project.name}</h1>
+                        <h1 className="text-xl font-medium">{project.name || project.title}</h1>
                         <span className={`px-2 py-1 rounded text-xs capitalize ${statusColors[project.status]}`} >
                             {project.status.replace("_", " ")}
                         </span>

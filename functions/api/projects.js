@@ -62,11 +62,66 @@ export async function onRequestPost(context) {
     }
 }
 
+export async function onRequestDelete(context) {
+    try {
+        const url = new URL(context.request.url);
+        const id = url.searchParams.get("id");
+        if (!id) throw new Error("Missing project ID");
+        
+        await context.env.DB.prepare("DELETE FROM projects WHERE id = ?").bind(id).run();
+        
+        return new Response(JSON.stringify({ success: true, id }), {
+            status: 200,
+            headers: {
+                "Content-Type": "application/json",
+                "Access-Control-Allow-Origin": "*"
+            }
+        });
+    } catch (error) {
+        return new Response(JSON.stringify({ error: error.message }), {
+            status: 500,
+            headers: {
+                "Content-Type": "application/json",
+                "Access-Control-Allow-Origin": "*"
+            }
+        });
+    }
+}
+
+export async function onRequestPut(context) {
+    try {
+        const body = await context.request.json();
+        if (!body.id || !body.team_members) throw new Error("Missing id or team_members");
+        
+        const teamMembersJson = JSON.stringify(body.team_members);
+        await context.env.DB.prepare("UPDATE projects SET team_members = ? WHERE id = ?").bind(teamMembersJson, body.id).run();
+        
+        const updated = await context.env.DB.prepare("SELECT * FROM projects WHERE id = ?").bind(body.id).first();
+        updated.team_members = updated.team_members ? JSON.parse(updated.team_members) : [];
+
+        return new Response(JSON.stringify(updated), {
+            status: 200,
+            headers: {
+                "Content-Type": "application/json",
+                "Access-Control-Allow-Origin": "*"
+            }
+        });
+    } catch (error) {
+        return new Response(JSON.stringify({ error: error.message }), {
+            status: 500,
+            headers: {
+                "Content-Type": "application/json",
+                "Access-Control-Allow-Origin": "*"
+            }
+        });
+    }
+}
+
 export async function onRequestOptions() {
     return new Response(null, {
         headers: {
             "Access-Control-Allow-Origin": "*",
-            "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+            "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
             "Access-Control-Allow-Headers": "Content-Type",
         }
     });

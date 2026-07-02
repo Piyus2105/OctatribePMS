@@ -138,10 +138,10 @@ export const updateProjectMembers = createAsyncThunk(
     'workspace/updateProjectMembers',
     async ({ projectId, teamMembers }, { rejectWithValue }) => {
         try {
-            const response = await fetch(`/api/projects/${projectId}/members`, {
+            const response = await fetch(`/api/projects`, {
                 method: "PUT",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ team_members: teamMembers })
+                body: JSON.stringify({ id: projectId, team_members: teamMembers })
             });
             
             if (!response.ok) throw new Error("Failed to update members");
@@ -156,7 +156,7 @@ export const deleteProjectFromDB = createAsyncThunk(
     'workspace/deleteProjectFromDB',
     async (projectId, { rejectWithValue }) => {
         try {
-            const response = await fetch(`/api/projects/${projectId}`, {
+            const response = await fetch(`/api/projects?id=${projectId}`, {
                 method: "DELETE"
             });
             if (!response.ok) throw new Error("Failed to delete project");
@@ -174,7 +174,7 @@ export const deleteTaskFromDB = createAsyncThunk(
             // Delete sequentially if array for simplicity
             const idsToDelete = Array.isArray(taskIdOrArray) ? taskIdOrArray : [taskIdOrArray];
             for (const id of idsToDelete) {
-                const response = await fetch(`/api/tasks/${id}`, {
+                const response = await fetch(`/api/tasks?id=${id}`, {
                     method: "DELETE"
                 });
                 if (!response.ok) throw new Error(`Failed to delete task ${id}`);
