@@ -4,5 +4,5 @@ compatibility_date = "2024-03-01"
 
 [[d1_databases]]
 binding = "DB"
-database_name = "projects-db"
-database_id = "3f9e76ea-5591-4add-999e-8e2acd762bb9"
+database_name = "octatribekapms"
+database_id = "e831eb2a-740b-4072-bb56-b3c48adc39ea"

@@ -1,5 +1,6 @@
 import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
-import { supabase } from "../lib/supabaseClient";
+
+const API_URL = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8787';
 
 export const fetchProjects = createAsyncThunk(
     'workspace/fetchProjects',
@@ -8,8 +9,9 @@ export const fetchProjects = createAsyncThunk(
             const { user } = getState().auth;
             const isAdmin = user?.role === 'admin';
 
-            const { data, error } = await supabase.from('projects').select('*');
-            if (error) throw error;
+            const response = await fetch(`${API_URL}/api/projects`);
+            if (!response.ok) throw new Error("Failed to fetch projects");
+            const data = await response.json();
 
             if (isAdmin) return data;
 
@@ -31,8 +33,9 @@ export const fetchTasks = createAsyncThunk(
             const { user } = getState().auth;
             const isAdmin = user?.role === 'admin';
 
-            const { data, error } = await supabase.from('tasks').select('*');
-            if (error) throw error;
+            const response = await fetch(`${API_URL}/api/tasks`);
+            if (!response.ok) throw new Error("Failed to fetch tasks");
+            const data = await response.json();
 
             if (isAdmin) return data;
 
@@ -52,9 +55,9 @@ export const fetchTasks = createAsyncThunk(
 );
 
 export const fetchTeamMembers = createAsyncThunk("workspace/fetchTeamMembers", async () => {
-    const { data, error } = await supabase.from("profiles").select("*");
-    if (error) throw error;
-    return data;
+    const response = await fetch(`${API_URL}/api/profiles`);
+    if (!response.ok) throw new Error("Failed to fetch team members");
+    return await response.json();
 });
 
 export const addProjectToDB = createAsyncThunk("workspace/addProjectToDB", async (project) => {
@@ -84,10 +87,14 @@ export const addProjectToDB = createAsyncThunk("workspace/addProjectToDB", async
         progress: project.progress || 0
     };
 
-    // Use .select().single() to return the created object directly
-    const { data, error } = await supabase.from("projects").insert([sanitizedProject]).select().single();
-    if (error) throw error;
-    return data;
+    const response = await fetch(`${API_URL}/api/projects`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(sanitizedProject)
+    });
+    
+    if (!response.ok) throw new Error("Failed to create project");
+    return await response.json();
 });
 
 export const addTaskToDB = createAsyncThunk("workspace/addTaskToDB", async (payload) => {
@@ -119,24 +126,28 @@ export const addTaskToDB = createAsyncThunk("workspace/addTaskToDB", async (payl
         due_date: payload.due_date || payload.dueDate || payload.end_date || payload.endDate ? payload.due_date || payload.dueDate || payload.end_date || payload.endDate : null
     };
 
-    const { data, error } = await supabase.from("tasks").insert([sanitizedPayload]).select().single();
-    if (error) throw error;
-    return data;
+    const response = await fetch(`${API_URL}/api/tasks`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(sanitizedPayload)
+    });
+    
+    if (!response.ok) throw new Error("Failed to create task");
+    return await response.json();
 });
 
 export const updateProjectMembers = createAsyncThunk(
     'workspace/updateProjectMembers',
     async ({ projectId, teamMembers }, { rejectWithValue }) => {
         try {
-            const { data, error } = await supabase
-                .from('projects')
-                .update({ team_members: teamMembers }) // Ensure snake_case for DB
-                .eq('id', projectId)
-                .select()
-                .single();
+            const response = await fetch(`${API_URL}/api/projects/${projectId}/members`, {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ team_members: teamMembers })
+            });
             
-            if (error) throw error;
-            return data;
+            if (!response.ok) throw new Error("Failed to update members");
+            return await response.json();
         } catch (error) {
             return rejectWithValue(error.message);
         }
@@ -147,8 +158,10 @@ export const deleteProjectFromDB = createAsyncThunk(
     'workspace/deleteProjectFromDB',
     async (projectId, { rejectWithValue }) => {
         try {
-            const { error } = await supabase.from('projects').delete().eq('id', projectId);
-            if (error) throw error;
+            const response = await fetch(`${API_URL}/api/projects/${projectId}`, {
+                method: "DELETE"
+            });
+            if (!response.ok) throw new Error("Failed to delete project");
             return projectId;
         } catch (error) {
             return rejectWithValue(error.message);
@@ -160,14 +173,14 @@ export const deleteTaskFromDB = createAsyncThunk(
     'workspace/deleteTaskFromDB',
     async (taskIdOrArray, { rejectWithValue }) => {
         try {
-            const query = supabase.from('tasks').delete();
-            if (Array.isArray(taskIdOrArray)) {
-                query.in('id', taskIdOrArray);
-            } else {
-                query.eq('id', taskIdOrArray);
+            // Delete sequentially if array for simplicity
+            const idsToDelete = Array.isArray(taskIdOrArray) ? taskIdOrArray : [taskIdOrArray];
+            for (const id of idsToDelete) {
+                const response = await fetch(`${API_URL}/api/tasks/${id}`, {
+                    method: "DELETE"
+                });
+                if (!response.ok) throw new Error(`Failed to delete task ${id}`);
             }
-            const { error } = await query;
-            if (error) throw error;
             return taskIdOrArray;
         } catch (error) {
             return rejectWithValue(error.message);
@@ -262,4 +275,3 @@ const workspaceSlice = createSlice({
 
 export const { setProjects, setMembers, addMember, updateTask, deleteTask } = workspaceSlice.actions;
 export default workspaceSlice.reducer;
-

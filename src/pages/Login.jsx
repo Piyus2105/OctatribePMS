@@ -3,7 +3,6 @@ import { useNavigate } from "react-router-dom";
 import { useDispatch } from "react-redux";
 import { Mail, Lock, Loader2 } from "lucide-react";
 import { setCredentials } from "../features/authSlice";
-import { supabase } from "../lib/supabaseClient";
 import logoImg from '../assets/workspace_img_default.png';
 
 const Login = () => {
@@ -14,6 +13,7 @@ const Login = () => {
 
     const navigate = useNavigate();
     const dispatch = useDispatch();
+    const API_URL = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8787';
 
     const handleLogin = async (e) => {
         e.preventDefault();
@@ -27,25 +27,27 @@ const Login = () => {
         }
 
         try {
-            const { data, error } = await supabase
-                .from('profiles')
-                .select('*')
-                .eq('email', email)
-                .eq('password', password)
-                .single();
+            const response = await fetch(`${API_URL}/api/login`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ email, password })
+            });
 
-            if (error) {
-                setError("Invalid email or password.");
+            if (!response.ok) {
+                const data = await response.json();
+                setError(data.error || "Invalid email or password.");
                 return;
             }
 
+            const data = await response.json();
+            
             if (data) {
                 localStorage.setItem('pms_user', JSON.stringify(data));
                 dispatch(setCredentials({ user: data, role: data.role }));
                 navigate("/");
             }
         } catch (err) {
-            setError(err?.message || err?.error_description || 'An unexpected error occurred. Please try again.');
+            setError(err?.message || 'An unexpected error occurred. Please try again.');
         } finally {
             setIsLoading(false);
         }

@@ -3,7 +3,6 @@ import { UsersIcon, Search, UserPlus, Shield, Activity, Loader2, Upload } from "
 import AddTeamMemberDialog from "../components/AddTeamMemberDialog";
 import { useSelector, useDispatch } from "react-redux";
 import { fetchTeamMembers } from "../features/workspaceSlice";
-import { supabase } from "../lib/supabaseClient";
 
 const Team = () => {
     const dispatch = useDispatch();
