@@ -3,10 +3,11 @@ export default {
         const url = new URL(request.url);
 
         const corsHeaders = {
-            "Access-Control-Allow-Origin": "*",
-            "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
+            // Use a function to allow either your local dev or your live domain
+            "Access-Control-Allow-Origin": "*", // Keeping it "*" is easiest for development, but you can set this to "https://octatribe.com.np" for higher security
+            "Access-Control-Allow-Methods": "GET,HEAD,POST,OPTIONS",
             "Access-Control-Allow-Headers": "Content-Type",
-        };
+        }
 
         if (request.method === "OPTIONS") {
             return new Response(null, { headers: corsHeaders });
@@ -52,14 +53,14 @@ export default {
                 const p = await request.json();
                 const id = crypto.randomUUID();
                 const teamMembersJson = JSON.stringify(p.team_members || []);
-                
+
                 await env.DB.prepare(
                     `INSERT INTO projects (id, title, description, status, due_date, priority, start_date, lead_id, team_members, progress) 
                      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
                 ).bind(
                     id, p.title, p.description, p.status, p.due_date, p.priority, p.start_date, p.lead_id, teamMembersJson, p.progress || 0
                 ).run();
-                
+
                 const created = await env.DB.prepare("SELECT * FROM projects WHERE id = ?").bind(id).first();
                 created.team_members = created.team_members ? JSON.parse(created.team_members) : [];
                 return jsonResponse(created);
@@ -77,9 +78,9 @@ export default {
                 const id = url.pathname.split("/")[3];
                 const { team_members } = await request.json();
                 const teamMembersJson = JSON.stringify(team_members || []);
-                
+
                 await env.DB.prepare("UPDATE projects SET team_members = ? WHERE id = ?").bind(teamMembersJson, id).run();
-                
+
                 const updated = await env.DB.prepare("SELECT * FROM projects WHERE id = ?").bind(id).first();
                 updated.team_members = updated.team_members ? JSON.parse(updated.team_members) : [];
                 return jsonResponse(updated);
@@ -94,14 +95,14 @@ export default {
             if (url.pathname === "/api/tasks" && request.method === "POST") {
                 const t = await request.json();
                 const id = crypto.randomUUID();
-                
+
                 await env.DB.prepare(
                     `INSERT INTO tasks (id, project_id, title, description, status, priority, type, assignee_id, due_date) 
                      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
                 ).bind(
                     id, t.project_id, t.title, t.description, t.status, t.priority, t.type, t.assignee_id, t.due_date
                 ).run();
-                
+
                 const created = await env.DB.prepare("SELECT * FROM tasks WHERE id = ?").bind(id).first();
                 return jsonResponse(created);
             }
